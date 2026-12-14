@@ -3,76 +3,93 @@
 <head>
 <base target="_top">
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quest Board</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;700;800&display=swap">
 <style>
-/* Layout: hero bar (day, level, reward meter) → stat chips → this-week strip → quest cards. All settings live in the Google Sheet. */
+/* Layout: hero bar (day, level, reward meter) → stat chips → first/then banner (Ash) → this-week strip → quest cards.
+   Each boy has his own color: Luka blue, Ash green. All settings live in the Google Sheet. */
 :root{
   --bg:#f3efe6; --paper:#fffdf8; --ink:#1f2a2e; --soft:#5d6b70; --line:#e2dccd;
-  --moss:#1d4f6e; --moss-soft:#e1ebf1; --amber:#e09a1f; --amber-soft:#fbefd6;
-  --berry:#c2475f; --sky:#2c6e9e; --sky-soft:#e2eef7;
+  --hero:#1d4a7c; --hero-sub:#c4d6ea; --hero-track:#2f5d8f;
+  --done:#2b6cb0; --done-soft:#e1ecf8;
+  --amber:#e09a1f; --amber-soft:#fbefd6; --berry:#c2475f; --sky:#2c6e9e; --sky-soft:#e2eef7;
   --display:"Fredoka","Trebuchet MS",system-ui,sans-serif;
   --body:"Nunito","Segoe UI",system-ui,sans-serif;
 }
+body.ash{ --hero:#24603d; --hero-sub:#c6e3cf; --hero-track:#357a51; --done:#2f7a4b; --done-soft:#e1f2e6; }
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 html,body{margin:0}
 body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:18px;line-height:1.4}
 button{font:inherit;cursor:pointer}
-button:focus-visible{outline:3px solid var(--sky);outline-offset:2px}
+button:focus-visible,a:focus-visible{outline:3px solid var(--sky);outline-offset:2px}
 .wrap{max-width:860px;margin:0 auto;padding:20px 16px 60px;display:flex;flex-direction:column;gap:18px}
 
-.hero{background:var(--ink);color:#fff;border-radius:22px;padding:22px 24px;display:grid;grid-template-columns:1fr auto;gap:16px;align-items:center}
+.hero{background:var(--hero);color:#fff;border-radius:22px;padding:22px 24px;display:grid;grid-template-columns:1fr auto;gap:16px;align-items:center}
 .hero h1{font-family:var(--display);font-weight:700;font-size:clamp(28px,5vw,40px);margin:0;line-height:1.05}
-.hero .date{margin:4px 0 0;color:#c9d6d3;font-weight:600}
+.hero .date{margin:4px 0 0;color:var(--hero-sub);font-weight:600}
 .lvl{text-align:right}
 .badge{display:inline-flex;align-items:center;gap:8px;background:var(--amber);color:var(--ink);font-family:var(--display);font-weight:700;font-size:20px;padding:6px 14px;border-radius:999px}
-.lvl small{display:block;color:#c9d6d3;margin-top:6px;font-weight:600}
+.lvl small{display:block;color:var(--hero-sub);margin-top:6px;font-weight:600}
 .meter{grid-column:1/-1;display:flex;flex-direction:column;gap:6px}
 .meter .row{display:flex;justify-content:space-between;gap:12px;font-weight:700;flex-wrap:wrap}
-.bar{height:18px;background:#36454a;border-radius:999px;overflow:hidden}
+.bar{height:18px;background:var(--hero-track);border-radius:999px;overflow:hidden}
 .bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--amber),#f6c453);border-radius:999px;transition:width .6s ease}
 
 .today{display:flex;gap:12px;flex-wrap:wrap}
 .chip{background:var(--paper);border:2px solid var(--line);border-radius:14px;padding:10px 14px;font-weight:700;display:flex;gap:8px;align-items:center}
 .chip b{font-family:var(--display);font-size:22px}
-.chip.floor{border-color:var(--moss);background:var(--moss-soft)}
+.chip.floor{border-color:var(--done);background:var(--done-soft)}
+
+.firstthen{border-radius:18px;padding:16px 18px;font-family:var(--display);font-weight:600;font-size:24px;display:flex;gap:14px;align-items:center;background:var(--paper);border:3px dashed var(--line)}
+.firstthen .big{font-size:44px;line-height:1}
+.firstthen.open{background:var(--done);border:3px solid var(--done);color:#fff}
 
 .week{display:grid;grid-template-columns:repeat(7,1fr);gap:8px}
 .wd{background:var(--paper);border:2px solid var(--line);border-radius:14px;padding:8px 4px;text-align:center;font-weight:800;font-size:15px}
 .wd span{display:block;font-family:var(--display);font-size:20px;font-weight:600}
 .wd.now{border-color:var(--ink)}
-.wd.full{background:var(--moss);border-color:var(--moss);color:#fff}
-.wd.part{background:var(--moss-soft);border-color:var(--moss)}
+.wd.full{background:var(--done);border-color:var(--done);color:#fff}
+.wd.part{background:var(--done-soft);border-color:var(--done)}
 .wd.future{opacity:.55}
 
 .section-title{font-family:var(--display);font-weight:600;font-size:22px;margin:8px 0 0}
 .quests{display:flex;flex-direction:column;gap:12px}
-.quest{background:var(--paper);border:2px solid var(--line);border-radius:18px;padding:14px 16px;display:grid;grid-template-columns:auto 1fr auto;gap:14px;align-items:center;transition:background .3s}
-.quest.done{background:var(--moss-soft);border-color:var(--moss)}
+.quest{background:var(--paper);border:2px solid var(--line);border-radius:18px;padding:14px 16px;display:grid;grid-template-columns:auto auto 1fr auto;gap:14px;align-items:center;transition:background .3s}
+.quest.noicon{grid-template-columns:auto 1fr auto}
+.quest.done{background:var(--done-soft);border-color:var(--done)}
 .quest.saving{opacity:.75}
 .check{width:52px;height:52px;border-radius:14px;border:3px solid var(--ink);background:#fff;display:grid;place-items:center;font-size:28px;color:#fff;flex:none}
-.quest.done .check{background:var(--moss);border-color:var(--moss)}
+.quest.done .check{background:var(--done);border-color:var(--done)}
+.icon{font-size:40px;line-height:1;width:52px;text-align:center}
+body.ash .check{width:64px;height:64px;font-size:34px}
+body.ash .icon{font-size:52px;width:64px}
 .qtext{min-width:0}
 .qtext .name{font-weight:800;font-size:19px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+body.ash .qtext .name{font-size:22px}
 .qtext .how{color:var(--soft);font-size:16px;margin-top:2px}
-.tag{font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;padding:2px 8px;border-radius:999px;background:var(--moss);color:#fff}
+.tag{font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;padding:2px 8px;border-radius:999px;background:var(--done);color:#fff}
 .side{display:flex;flex-direction:column;align-items:flex-end;gap:6px}
 .stars{font-family:var(--display);font-weight:700;color:var(--amber);font-size:20px;white-space:nowrap}
-.timer-btn{border:2px solid var(--sky);background:var(--sky-soft);color:var(--sky);border-radius:10px;padding:4px 10px;font-weight:800;font-size:15px}
+body.ash .stars{color:#8a5a2b}
+.btns{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.timer-btn,.say-btn{border:2px solid var(--sky);background:var(--sky-soft);color:var(--sky);border-radius:10px;padding:4px 10px;font-weight:800;font-size:15px}
+.say-btn{font-size:20px;padding:2px 10px}
 .timer-btn.running{background:var(--sky);color:#fff}
-.open-btn{display:inline-block;text-decoration:none;background:var(--ink);color:#fff;border-radius:10px;padding:5px 12px;font-weight:800;font-size:15px;white-space:nowrap}
-.quest.done .open-btn{background:var(--soft)}
 .quest.done .timer-btn{display:none}
+.open-btn{display:inline-block;text-decoration:none;background:var(--hero);color:#fff;border-radius:10px;padding:5px 12px;font-weight:800;font-size:15px;white-space:nowrap}
+.quest.done .open-btn{background:var(--soft)}
 .empty,.msg{background:var(--paper);border:2px dashed var(--line);border-radius:18px;padding:24px;text-align:center;color:var(--soft);font-weight:700}
 .bonus{background:var(--amber-soft);border:2px solid var(--amber);border-radius:18px;padding:14px 16px;font-weight:700}
 .foot{color:var(--soft);font-size:15px;text-align:center}
 
 #confetti{position:fixed;inset:0;pointer-events:none;z-index:50}
-.toast{position:fixed;left:50%;top:18%;transform:translate(-50%,-20px) scale(.9);opacity:0;background:var(--ink);color:#fff;font-family:var(--display);font-weight:700;font-size:clamp(24px,5vw,38px);padding:18px 28px;border-radius:22px;z-index:60;transition:all .35s ease;text-align:center;max-width:90vw;pointer-events:none}
+.toast{position:fixed;left:50%;top:18%;transform:translate(-50%,-20px) scale(.9);opacity:0;background:var(--hero);color:#fff;font-family:var(--display);font-weight:700;font-size:clamp(24px,5vw,38px);padding:18px 28px;border-radius:22px;z-index:60;transition:all .35s ease;text-align:center;max-width:90vw;pointer-events:none}
 .toast.show{opacity:1;transform:translate(-50%,0) scale(1)}
 .toast.warn{background:var(--berry);font-size:22px}
 
-@media (max-width:560px){.hero{grid-template-columns:1fr}.lvl{text-align:left}.quest{grid-template-columns:auto 1fr}.side{grid-column:2;flex-direction:row;align-items:center}.wd{font-size:12px}.wd span{font-size:16px}}
+@media (max-width:560px){.hero{grid-template-columns:1fr}.lvl{text-align:left}.quest,.quest.noicon{grid-template-columns:auto 1fr}.quest .icon{display:none}.side{grid-column:2;flex-direction:row;align-items:center}.wd{font-size:12px}.wd span{font-size:16px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -83,7 +100,7 @@ button:focus-visible{outline:3px solid var(--sky);outline-offset:2px}
 <div class="wrap">
   <header class="hero">
     <div>
-      <h1 id="hello">Luka's Quest Board</h1>
+      <h1 id="hello">Quest Board</h1>
       <p class="date" id="date">Loading…</p>
     </div>
     <div class="lvl">
@@ -100,33 +117,34 @@ button:focus-visible{outline:3px solid var(--sky);outline-offset:2px}
     <div class="chip"><span>Today</span> <b id="doneCount">–</b></div>
     <div class="chip floor"><span>Must-dos</span> <b id="floorCount">–</b></div>
     <div class="chip"><span>🔥 Streak</span> <b id="streak">–</b></div>
-    <div class="chip"><span>⭐ Total</span> <b id="total">–</b></div>
+    <div class="chip"><span id="totalLabel">⭐ Total</span> <b id="total">–</b></div>
   </div>
+
+  <div class="firstthen" id="firstThen" hidden></div>
 
   <div class="week" id="week" aria-label="This week"></div>
 
-  <div class="bonus" id="bonus" hidden>🏆 All quests done today! Bonus stars added.</div>
+  <div class="bonus" id="bonus" hidden>🏆 All quests done today! Bonus added.</div>
 
   <h2 class="section-title">Today's quests</h2>
   <div class="quests" id="quests"><div class="msg">Loading your quests…</div></div>
 
-  <p class="foot">Tap the box when a quest is done. Must-dos come first!</p>
+  <p class="foot" id="foot">Tap the box when a quest is done. Must-dos come first!</p>
 </div>
 
+<!-- The Apps Script link lives in config.js (one line), so this page can be replaced without re-editing it. -->
+<script src="config.js"></script>
 <script>
-/* ===== GROWN-UP SETUP: paste the Apps Script web app link (ends in /exec) between the quotes ===== */
-const API_URL = "https://script.google.com/macros/s/AKfycbzkOht0TN-vgF19u8aFBdlOSYdjQEryDycs6g41Gzwreom0Pu7vQ_fOu_BKtAHPbLOj/exec";
-/* ================================================================================================= */
+const API_URL = window.QUEST_API_URL || "PASTE_YOUR_WEB_APP_URL_HERE";
 
 // Outside Google, talk to the Apps Script over plain web requests without sending any Google sign-in.
 if (!(window.google && google.script && google.script.run)) {
-  const ACTIONS = { getState: "state", toggleQuest: "toggle" };
+  const build = { getState: a => ({ action: "state", kid: a[0] }), toggleQuest: a => ({ action: "toggle", id: a[0], kid: a[1] }) };
   const runner = (ok, fail) => new Proxy({}, { get: (t, k) => {
     if (k === "withSuccessHandler") return f => runner(f, fail);
     if (k === "withFailureHandler") return f => runner(ok, f);
     return (...args) => {
-      const q = new URLSearchParams({ action: ACTIONS[k] || k, t: Date.now() });
-      if (args[0] != null) q.set("id", args[0]);
+      const q = new URLSearchParams(Object.assign(build[k] ? build[k](args) : { action: k }, { t: Date.now() }));
       fetch(API_URL + "?" + q, { credentials: "omit", redirect: "follow", cache: "no-store" })
         .then(r => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
         .then(j => { if (j && j.error) throw new Error(j.error); ok && ok(j); })
@@ -137,35 +155,59 @@ if (!(window.google && google.script && google.script.run)) {
 }
 
 (function(){
-const LEVELS = [
-  [0,"Apprentice Explorer"],[50,"Bug Scout"],[120,"Myth Seeker"],[220,"Trail Ranger"],
-  [350,"Junior Zookeeper"],[500,"Saga Hero"],[700,"Legend of the North"],[950,"Grand Master Explorer"]
-];
+/* ---------- Each boy's board ---------- */
+const PROFILES = {
+  luka: {
+    name: "Luka", cls: "luka", unit: "⭐", unitWord: "stars", say: false,
+    levels: [[0,"Apprentice Explorer"],[50,"Bug Scout"],[120,"Myth Seeker"],[220,"Trail Ranger"],
+             [350,"Junior Zookeeper"],[500,"Saga Hero"],[700,"Legend of the North"],[950,"Grand Master Explorer"]],
+    cheers: ["Nice work! ⭐","Quest complete!","Boom! ⭐","You're on fire! 🔥","Legendary!"]
+  },
+  ash: {
+    name: "Ash", cls: "ash", unit: "🐾", unitWord: "paw prints", say: true,
+    levels: [[0,"Little Pup"],[30,"Trail Sniffer"],[80,"Den Builder"],[150,"Pack Runner"],
+             [250,"Forest Ranger"],[380,"Wild Explorer"],[550,"Animal Champion"],[750,"Legend of the Wild"]],
+    cheers: ["Paw-some! 🐾","Great job, Ash!","Woohoo! 🐾","You did it!","Super star pup!"]
+  }
+};
+const KID = (new URLSearchParams(location.search).get("kid") || "luka").toLowerCase() === "ash" ? "ash" : "luka";
+const P = PROFILES[KID];
+document.body.classList.add(P.cls);
+document.title = P.name + "'s Quest Board";
+document.getElementById("totalLabel").textContent = P.unit + " Total";
+
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const pick = a => a[Math.floor(Math.random()*a.length)];
-function level(t){ let n=1,name=LEVELS[0][1]; LEVELS.forEach((l,i)=>{ if(t>=l[0]){n=i+1;name=l[1];} }); return {n,name}; }
+function level(t){ let n=1,name=P.levels[0][1]; P.levels.forEach((l,i)=>{ if(t>=l[0]){n=i+1;name=l[1];} }); return {n,name}; }
+
+/* Read aloud (Ash can't read the board yet) */
+function say(text){
+  if(!P.say || !("speechSynthesis" in window)) return;
+  try{ speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(String(text).replace(/[^\p{L}\p{N}\s.,!?'’-]/gu, " ")); u.rate = .95; u.pitch = 1.1; speechSynthesis.speak(u); }catch(e){}
+}
 
 let ST = null; const pending = new Set();
+let wasUnlocked = null;
 
 function load(){
   if(pending.size) return;
   google.script.run
-    .withSuccessHandler(s => { ST = s; render(); if(s.autoDrill) celebrate("Drill done! +" + s.autoDrill + " ⭐", 120); })
-    .withFailureHandler(() => { if(!ST) $("quests").innerHTML = '<div class="msg">' + (/PASTE_YOUR/.test(typeof API_URL === "string" ? API_URL : "") ? "Grown-up: paste the web app link into index.html (near the top)." : "Can't reach the Quest Board. Check the internet, then refresh.") + '</div>'; })
-    .getState();
+    .withSuccessHandler(s => { ST = s; render(); if(s.autoDrill) celebrate("Drill done! +" + s.autoDrill + " " + P.unit, 120); })
+    .withFailureHandler(() => { if(!ST) $("quests").innerHTML = '<div class="msg">' + (/PASTE_YOUR/.test(API_URL) ? "Grown-up: put the web app link in config.js." : "Can't reach the Quest Board. Check the internet, then refresh.") + '</div>'; })
+    .getState(P.name);
 }
 
 function render(){
   if(!ST) return;
   const weekend = ST.day === "Saturday" || ST.day === "Sunday";
-  $("hello").textContent = weekend ? "Weekend quests" : "Let's go, Luka!";
+  $("hello").textContent = weekend ? "Weekend quests, " + P.name + "!" : "Let's go, " + P.name + "!";
   $("date").textContent = ST.dateLabel;
   const L = level(ST.total);
   $("level").textContent = "Level " + L.n; $("levelName").textContent = L.name;
   $("rewardName").textContent = "🎁 " + ST.reward;
   const have = Math.max(0, ST.stars);
-  $("rewardCount").textContent = Math.min(have, ST.goal) + " / " + ST.goal + " ⭐";
+  $("rewardCount").textContent = Math.min(have, ST.goal) + " / " + ST.goal + " " + P.unit;
   $("rewardBar").style.width = Math.min(100, have / ST.goal * 100) + "%";
   $("streak").textContent = ST.streak; $("total").textContent = ST.total;
 
@@ -174,6 +216,22 @@ function render(){
   $("doneCount").textContent = qs.filter(q => q.done).length + "/" + qs.length;
   $("floorCount").textContent = fl.length ? fl.filter(q => q.done).length + "/" + fl.length : "–";
   $("bonus").hidden = !(qs.length && qs.every(q => q.done));
+
+  // First / then: something unlocks once the must-dos are done (set per boy in Settings → "Unlocks after must-dos")
+  const ft = $("firstThen");
+  const prize = String(ST.unlocks || "").trim();
+  if(prize && fl.length){
+    const Prize = prize.charAt(0).toUpperCase() + prize.slice(1);
+    const open = fl.every(q => q.done);
+    const left = fl.filter(q => !q.done);
+    ft.hidden = false; ft.className = "firstthen" + (open ? " open" : "");
+    ft.innerHTML = open
+      ? '<span class="big">🎉</span><span>' + esc(Prize) + ' unlocked!</span>'
+      : '<span class="big">🔒</span><span>First: ' + left.map(q => (q.icon ? q.icon + " " : "") + esc(q.name)).join(" + ") + '. Then: ' + esc(prize) + '! 📱</span>';
+    ft.onclick = () => say(open ? Prize + " unlocked!" : "First " + left.map(q => q.name).join(", and ") + ". Then " + prize + "!");
+    if(wasUnlocked === false && open) setTimeout(() => { celebrate(Prize + " unlocked! 🎉", 200); }, 900);
+    wasUnlocked = open;
+  } else ft.hidden = true;
 
   $("week").innerHTML = ST.week.map(d => {
     let cls = "wd" + (d.today ? " now" : "") + (d.future ? " future" : "");
@@ -186,13 +244,18 @@ function render(){
   if(!qs.length){ list.innerHTML = '<div class="empty">' + (ST.off ? "Day off! Enjoy it. 🌴" : "No quests today. Free day! 🌴") + '</div>'; return; }
   qs.forEach(q => {
     const el = document.createElement("div");
-    el.className = "quest" + (q.done ? " done" : "") + (pending.has(q.id) ? " saving" : "");
+    el.className = "quest" + (q.icon ? "" : " noicon") + (q.done ? " done" : "") + (pending.has(q.id) ? " saving" : "");
+    const link = /^https?:\/\//i.test(q.link || "") ? `<a class="open-btn" href="${esc(q.link)}" target="_blank" rel="noopener">Open ▶</a>` : "";
+    const timerBtn = q.timer ? `<button class="timer-btn" data-id="${q.id}">⏱ ${q.timer} min</button>` : "";
+    const sayBtn = P.say ? `<button class="say-btn" aria-label="Read it to me">🔊</button>` : "";
     el.innerHTML = `
       <button class="check" aria-label="${q.done ? "Undo" : "Mark done"}: ${esc(q.name)}">${q.done ? "✓" : ""}</button>
+      ${q.icon ? `<div class="icon" aria-hidden="true">${esc(q.icon)}</div>` : ""}
       <div class="qtext"><div class="name">${esc(q.name)} ${q.floor ? '<span class="tag">Must-do</span>' : ''}</div>
         <div class="how">${esc(q.how)}</div></div>
-      <div class="side"><span class="stars">+${q.stars} ⭐</span>${/^https?:\/\//i.test(q.link||"") ? `<a class="open-btn" href="${esc(q.link)}" target="_blank" rel="noopener">Open ▶</a>` : ""}${q.timer ? `<button class="timer-btn" data-id="${q.id}">⏱ ${q.timer} min</button>` : ""}</div>`;
+      <div class="side"><span class="stars">+${q.stars} ${P.unit}</span><div class="btns">${sayBtn}${link}${timerBtn}</div></div>`;
     el.querySelector(".check").onclick = () => toggle(q);
+    const sb = el.querySelector(".say-btn"); if(sb) sb.onclick = () => say(q.name + ". " + q.how);
     const tb = el.querySelector(".timer-btn");
     if(tb){ if(timer.id === q.id) { tb.classList.add("running"); tb.textContent = timer.label; } tb.onclick = () => runTimer(q); }
     list.appendChild(el);
@@ -207,7 +270,7 @@ function toggle(q){
   q.done = !q.done;
   const d = q.done ? q.stars : -q.stars;
   ST.stars += d; ST.total = Math.max(0, ST.total + d);
-  if(q.done) celebrate(pick(["Nice work! ⭐","Quest complete!","Boom! ⭐","You're on fire! 🔥","Legendary!"]), 70);
+  if(q.done) celebrate(pick(P.cheers), 70);
   render();
   google.script.run
     .withSuccessHandler(res => {
@@ -216,16 +279,16 @@ function toggle(q){
       const ev = res.events || {};
       let t = 0;
       if(ev.allDone){ setTimeout(() => celebrate("ALL quests done! 🏆", 220), t += 700); }
-      else if(ev.floorDone){ setTimeout(() => celebrate("Must-dos done! 💪 Bonus stars!", 160), t += 700); }
-      if(level(ST.total).n > beforeLevel) setTimeout(() => celebrate("LEVEL UP! " + level(ST.total).name + " 🎉", 240), t += 1100);
-      if(ev.reward) setTimeout(() => celebrate("You earned your reward! 🎁 Tell a grown-up!", 280), t += 1300);
+      else if(ev.floorDone && !ST.unlocks){ setTimeout(() => celebrate("Must-dos done! 💪 Bonus!", 160), t += 700); }
+      if(level(ST.total).n > beforeLevel) setTimeout(() => celebrate("LEVEL UP! " + level(ST.total).name + " 🎉", 240), t += 1400);
+      if(ev.reward) setTimeout(() => celebrate("You earned your reward! 🎁 Tell a grown-up!", 280), t += 1600);
     })
     .withFailureHandler(() => {
       pending.delete(q.id);
       ST = prev; render();
       toast("Couldn't save that one. Check the internet and tap again.", true);
     })
-    .toggleQuest(q.id);
+    .toggleQuest(q.id, P.name);
 }
 
 /* Timer (one at a time) */
@@ -253,20 +316,22 @@ function toast(msg, warn){ const t = $("toast"); t.textContent = msg; t.classLis
 const cv = $("confetti"), cx = cv.getContext("2d"); let parts = [], anim = null;
 function resize(){ cv.width = innerWidth; cv.height = innerHeight; } addEventListener("resize", resize); resize();
 function celebrate(msg, n){
-  toast(msg); tone(520, 1040, 0, .25, .15);
+  toast(msg); tone(520, 1040, 0, .25, .15); say(msg);
   if(matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-  const cols = ["#e09a1f","#1d4f6e","#c2475f","#2c6e9e","#f6c453"];
-  for(let i=0;i<n;i++) parts.push({x:innerWidth/2+(Math.random()-.5)*200, y:innerHeight*.3, vx:(Math.random()-.5)*14, vy:-Math.random()*12-4, r:Math.random()*6+4, c:pick(cols), a:Math.random()*6, life:120});
+  const cols = KID === "ash" ? ["#2f7a4b","#e09a1f","#8a5a2b","#6fbf73","#f6c453"] : ["#2b6cb0","#e09a1f","#5aa0e6","#c2475f","#f6c453"];
+  for(let i=0;i<n;i++) parts.push({x:innerWidth/2+(Math.random()-.5)*200, y:innerHeight*.3, vx:(Math.random()-.5)*14, vy:-Math.random()*12-4, r:Math.random()*6+4, c:pick(cols), a:Math.random()*6, life:120, paw: KID === "ash" && Math.random() < .35});
   if(!anim) loop();
 }
 function loop(){
   cx.clearRect(0,0,cv.width,cv.height);
-  parts.forEach(p => { p.vy+=.35; p.x+=p.vx; p.y+=p.vy; p.a+=.2; p.life--; cx.save(); cx.translate(p.x,p.y); cx.rotate(p.a); cx.fillStyle=p.c; cx.fillRect(-p.r,-p.r/2,p.r*2,p.r); cx.restore(); });
+  parts.forEach(p => { p.vy+=.35; p.x+=p.vx; p.y+=p.vy; p.a+=.2; p.life--; cx.save(); cx.translate(p.x,p.y); cx.rotate(p.a);
+    if(p.paw){ cx.font = (p.r*4) + "px sans-serif"; cx.fillText("🐾", -p.r*2, p.r); } else { cx.fillStyle=p.c; cx.fillRect(-p.r,-p.r/2,p.r*2,p.r); }
+    cx.restore(); });
   parts = parts.filter(p => p.life > 0 && p.y < cv.height + 20);
   anim = parts.length ? requestAnimationFrame(loop) : (cx.clearRect(0,0,cv.width,cv.height), null);
 }
 
-/* Stay current: refresh when he comes back to the tab, and every 2 minutes */
+if(P.say) $("foot").textContent = "Tap 🔊 to hear a quest. Tap the box when it's done!";
 document.addEventListener("visibilitychange", () => { if(!document.hidden) load(); });
 setInterval(load, 120000);
 load();
