@@ -8,7 +8,7 @@
 /* Layout: hero bar (day, level, reward meter) → stat chips → this-week strip → quest cards. All settings live in the Google Sheet. */
 :root{
   --bg:#f3efe6; --paper:#fffdf8; --ink:#1f2a2e; --soft:#5d6b70; --line:#e2dccd;
-  --moss:#2f7a5b; --moss-soft:#e3f1ea; --amber:#e09a1f; --amber-soft:#fbefd6;
+  --moss:#1d4f6e; --moss-soft:#e1ebf1; --amber:#e09a1f; --amber-soft:#fbefd6;
   --berry:#c2475f; --sky:#2c6e9e; --sky-soft:#e2eef7;
   --display:"Fredoka","Trebuchet MS",system-ui,sans-serif;
   --body:"Nunito","Segoe UI",system-ui,sans-serif;
@@ -255,7 +255,7 @@ function resize(){ cv.width = innerWidth; cv.height = innerHeight; } addEventLis
 function celebrate(msg, n){
   toast(msg); tone(520, 1040, 0, .25, .15);
   if(matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-  const cols = ["#e09a1f","#2f7a5b","#c2475f","#2c6e9e","#f6c453"];
+  const cols = ["#e09a1f","#1d4f6e","#c2475f","#2c6e9e","#f6c453"];
   for(let i=0;i<n;i++) parts.push({x:innerWidth/2+(Math.random()-.5)*200, y:innerHeight*.3, vx:(Math.random()-.5)*14, vy:-Math.random()*12-4, r:Math.random()*6+4, c:pick(cols), a:Math.random()*6, life:120});
   if(!anim) loop();
 }
