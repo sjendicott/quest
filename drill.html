@@ -197,7 +197,7 @@ const fmtDate = (t) => new Date(t).toLocaleDateString(undefined, { month: "short
 
 /* ---------- Storage: the Google Sheet (through Code.gs), with this device as a backup ---------- */
 /* ===== GROWN-UP SETUP: paste the Quest Board's Apps Script web app link (ends in /exec) between the quotes ===== */
-const API_URL = "PASTE_YOUR_WEB_APP_URL_HERE";
+const API_URL = "https://script.google.com/macros/s/AKfycbzkOht0TN-vgF19u8aFBdlOSYdjQEryDycs6g41Gzwreom0Pu7vQ_fOu_BKtAHPbLOj/exec";
 /* ============================================================================================================ */
 const inGoogle = !!(window.google && google.script && google.script.run);
 const hasServer = inGoogle || /^https:\/\//.test(API_URL);
