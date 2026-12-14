@@ -1,0 +1,609 @@
+<!DOCTYPE html>
+<html>
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Times Table Trainer</title>
+<!-- Data (saved on the "Drill" tab of the Quest Board Google Sheet): app/players {list:[{id,name}]}; kids/<id> {name, settings{minutes,slowSec,tables}, facts{"AxB":{lv 0-5, seen,right,wrong,slow, ms avg, last}}, sessions[{at,mins,answered,right,wrong,slow,avgMs}]} -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Atkinson+Hyperlegible:wght@400;700&display=swap">
+<style>
+/* Layout: one centered column (max 720px); each screen is a single stack. The card screen is the hero. */
+:root {
+  --bg: #F2F5FB;
+  --surface: #FFFFFF;
+  --ink: #15203A;
+  --muted: #5B6683;
+  --line: #D9DFEC;
+  --accent: #F4B400;        /* sunflower: the "go" color */
+  --accent-ink: #2A1E00;
+  --blue: #2F5BEA;
+  --good: #14935F;
+  --good-soft: #DDF4EA;
+  --warn: #C46A00;
+  --warn-soft: #FFF0D6;
+  --bad: #D2402F;
+  --bad-soft: #FDE3DF;
+  --lv0: #F3B3A9; --lv1: #F8CF96; --lv2: #F6E59A; --lv3: #C8E8A6; --lv4: #8FD5AE; --lv5: #3FB984; --unseen: #E6EAF3;
+  --display: "Bricolage Grotesque", "Avenir Next", "Segoe UI", system-ui, sans-serif;
+  --body: "Atkinson Hyperlegible", "Verdana", system-ui, sans-serif;
+  --r: 14px;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0E1424; --surface: #171F33; --ink: #EEF1F8; --muted: #9AA5C0; --line: #2A3450;
+  --accent: #FFC629; --accent-ink: #231900; --blue: #7C9BFF;
+  --good: #46CF94; --good-soft: #143528; --warn: #FFB347; --warn-soft: #3A2A10; --bad: #FF7A68; --bad-soft: #3D1C19;
+  --lv0: #8A3B33; --lv1: #8C5A23; --lv2: #7D6E25; --lv3: #4F7434; --lv4: #2E7A55; --lv5: #2FA571; --unseen: #232C44;
+  color-scheme: dark; } }
+:root[data-theme="dark"] {
+  --bg: #0E1424; --surface: #171F33; --ink: #EEF1F8; --muted: #9AA5C0; --line: #2A3450;
+  --accent: #FFC629; --accent-ink: #231900; --blue: #7C9BFF;
+  --good: #46CF94; --good-soft: #143528; --warn: #FFB347; --warn-soft: #3A2A10; --bad: #FF7A68; --bad-soft: #3D1C19;
+  --lv0: #8A3B33; --lv1: #8C5A23; --lv2: #7D6E25; --lv3: #4F7434; --lv4: #2E7A55; --lv5: #2FA571; --unseen: #232C44;
+  color-scheme: dark;
+}
+html, body { height: 100%; }
+body { background: var(--bg); color: var(--ink); font-family: var(--body); font-size: 16px; line-height: 1.5; }
+.wrap { max-width: 720px; margin: 0 auto; padding-block: 20px 48px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: flex; flex-direction: column; gap: 20px; }
+h1, h2, h3 { font-family: var(--display); margin: 0; text-wrap: balance; line-height: 1.1; }
+h1 { font-size: clamp(30px, 6vw, 44px); font-weight: 800; letter-spacing: -0.02em; }
+h2 { font-size: 24px; font-weight: 700; }
+h3 { font-size: 18px; font-weight: 700; }
+p { margin: 0; }
+.muted { color: var(--muted); }
+.label { font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); font-weight: 700; }
+.num { font-variant-numeric: tabular-nums; }
+button { font: inherit; color: inherit; cursor: pointer; }
+button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+.btn { border: 0; border-radius: 999px; padding: 12px 22px; font-weight: 700; font-family: var(--display); font-size: 17px; background: var(--surface); color: var(--ink); box-shadow: inset 0 0 0 2px var(--line); }
+.btn.primary { background: var(--accent); color: var(--accent-ink); box-shadow: none; }
+.btn.danger { color: var(--bad); box-shadow: inset 0 0 0 2px var(--bad); background: transparent; }
+.btn.small { padding: 8px 14px; font-size: 15px; }
+.btn.link { box-shadow: none; background: transparent; padding: 8px 4px; color: var(--blue); }
+.row { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+.spread { justify-content: space-between; }
+.panel { background: var(--surface); border-radius: var(--r); padding: 20px; display: flex; flex-direction: column; gap: 14px; }
+.note { font-size: 14px; color: var(--muted); }
+
+/* Topbar */
+.top { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.brand { display: flex; align-items: baseline; gap: 10px; font-family: var(--display); font-weight: 800; font-size: 20px; }
+.brand .x { color: var(--accent); font-size: 26px; line-height: 0; }
+
+/* Player cards */
+.players { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
+.player { background: var(--surface); border-radius: var(--r); padding: 20px; display: flex; flex-direction: column; gap: 14px; }
+.player .name { font-family: var(--display); font-size: 32px; font-weight: 800; letter-spacing: -0.02em; }
+.meter { height: 10px; border-radius: 6px; background: var(--unseen); overflow: hidden; display: flex; }
+.meter span { display: block; height: 100%; }
+.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.stat b { display: block; font-family: var(--display); font-size: 22px; font-variant-numeric: tabular-nums; }
+.stat small { color: var(--muted); font-size: 13px; }
+.player .row .btn.primary { flex: 1; }
+
+/* Play screen */
+.playbar { display: flex; align-items: center; gap: 14px; }
+.clock { font-family: var(--display); font-weight: 700; font-size: 20px; font-variant-numeric: tabular-nums; min-width: 4ch; }
+.track { flex: 1; height: 8px; background: var(--line); border-radius: 6px; overflow: hidden; }
+.track span { display: block; height: 100%; background: var(--blue); width: 100%; transition: width 1s linear; }
+.score { font-family: var(--display); font-weight: 700; font-variant-numeric: tabular-nums; }
+.card { background: var(--surface); border-radius: 22px; padding: 28px 20px 22px; display: flex; flex-direction: column; align-items: center; gap: 14px; position: relative; overflow: hidden; }
+.card.good { box-shadow: inset 0 0 0 4px var(--good); }
+.card.bad { box-shadow: inset 0 0 0 4px var(--bad); }
+.fact { font-family: var(--display); font-weight: 800; font-size: clamp(64px, 17vw, 120px); line-height: 1; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; display: flex; align-items: center; gap: 0.18em; }
+.fact .op { color: var(--accent); font-weight: 700; }
+.answer { font-family: var(--display); font-weight: 800; font-size: clamp(44px, 11vw, 72px); font-variant-numeric: tabular-nums; text-align: center; width: 4.2ch; border: 0; border-bottom: 4px solid var(--line); background: transparent; color: var(--ink); padding: 0 0 4px; border-radius: 0; }
+.answer:focus { outline: none; border-bottom-color: var(--blue); }
+.pace { width: 100%; max-width: 360px; display: flex; flex-direction: column; gap: 6px; align-items: center; }
+.pace .track span { background: var(--good); transition: none; }
+.pace.slow .track span { background: var(--warn); }
+.pace small { font-size: 14px; color: var(--muted); min-height: 1.5em; }
+.pace.slow small { color: var(--warn); font-weight: 700; }
+.feedback { min-height: 1.6em; font-weight: 700; font-size: 18px; text-align: center; }
+.feedback.good { color: var(--good); }
+.feedback.bad { color: var(--bad); }
+.keypad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; width: 100%; max-width: 360px; }
+.keypad button { border: 0; border-radius: 14px; background: var(--bg); font-family: var(--display); font-size: 28px; font-weight: 700; padding: 12px 0; font-variant-numeric: tabular-nums; }
+.keypad button:active { transform: translateY(1px); }
+.keypad .go { background: var(--accent); color: var(--accent-ink); }
+@media (min-width: 900px) and (hover: hover) { .keypad.optional { display: none; } }
+
+/* Results */
+.bigstats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+@media (max-width: 520px) { .bigstats { grid-template-columns: repeat(2, 1fr); } }
+.bigstats div { background: var(--surface); border-radius: var(--r); padding: 14px; }
+.bigstats b { display: block; font-family: var(--display); font-size: 30px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.bigstats small { color: var(--muted); }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { border-radius: 999px; padding: 6px 12px; font-weight: 700; font-variant-numeric: tabular-nums; font-size: 15px; }
+.chip.bad { background: var(--bad-soft); color: var(--bad); }
+.chip.warn { background: var(--warn-soft); color: var(--warn); }
+.chip.good { background: var(--good-soft); color: var(--good); }
+
+/* Times-table grid */
+.gridwrap { overflow-x: auto; }
+table.tt { border-collapse: separate; border-spacing: 3px; margin: 0 auto; font-variant-numeric: tabular-nums; }
+table.tt th { font-family: var(--display); font-size: 14px; color: var(--muted); font-weight: 700; width: 36px; height: 30px; }
+table.tt td { width: 36px; height: 34px; border-radius: 7px; text-align: center; font-size: 13px; font-weight: 700; color: var(--ink); background: var(--unseen); }
+table.tt th.corner { color: var(--accent); font-size: 18px; }
+.legend { display: flex; flex-wrap: wrap; gap: 10px 16px; font-size: 13px; color: var(--muted); justify-content: center; }
+.legend i { display: inline-block; width: 14px; height: 14px; border-radius: 4px; vertical-align: -2px; margin-right: 6px; }
+.l0 { background: var(--lv0) !important; } .l1 { background: var(--lv1) !important; } .l2 { background: var(--lv2) !important; }
+.l3 { background: var(--lv3) !important; } .l4 { background: var(--lv4) !important; } .l5 { background: var(--lv5) !important; }
+.lu { background: var(--unseen) !important; }
+.hist { width: 100%; border-collapse: collapse; font-size: 15px; font-variant-numeric: tabular-nums; }
+.hist th, .hist td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line); }
+.hist th { font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+
+/* Settings */
+.field { display: flex; flex-direction: column; gap: 6px; }
+.field select, .field input[type="text"] { font: inherit; padding: 10px 12px; border-radius: 10px; border: 2px solid var(--line); background: var(--bg); color: var(--ink); }
+.tables { display: flex; flex-wrap: wrap; gap: 8px; }
+.tables label { display: inline-flex; }
+.tables input { position: absolute; opacity: 0; pointer-events: none; }
+.tables span { display: inline-block; min-width: 44px; text-align: center; padding: 8px 10px; border-radius: 10px; border: 2px solid var(--line); font-weight: 700; font-variant-numeric: tabular-nums; cursor: pointer; }
+.tables input:checked + span { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.tables input:focus-visible + span { outline: 3px solid var(--blue); outline-offset: 2px; }
+.confirm { background: var(--bad-soft); border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+
+.banner { background: var(--warn-soft); color: var(--warn); border-radius: 10px; padding: 10px 14px; font-size: 14px; }
+.center { text-align: center; }
+body { margin: 0; }
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+@keyframes pop { 0% { transform: scale(0.96); } 60% { transform: scale(1.02); } 100% { transform: scale(1); } }
+.card.enter .fact { animation: pop 220ms ease-out; }
+@media (prefers-reduced-motion: reduce) { .card.enter .fact { animation: none; } .track span { transition: none; } }
+</style>
+</head>
+<body>
+<div class="wrap" id="app">
+  <div class="top">
+    <div class="brand"><span class="x">×</span> Times Table Trainer</div>
+  </div>
+  <div class="panel"><p class="muted">Loading players…</p></div>
+</div>
+
+<script>
+(() => {
+"use strict";
+const MIN = 2, MAX = 12;
+const NUMS = Array.from({ length: MAX - MIN + 1 }, (_, i) => i + MIN);
+const DEFAULT_SETTINGS = { minutes: 5, slowSec: 5, tables: NUMS.slice() };
+const MAX_GAIN_PER_SESSION = 2;   // mastery has to be earned over several sessions
+const MASTER = 5;
+// How often a fact comes up, by level. Unseen facts are mixed in at a moderate rate.
+const WEIGHT = { u: 2.5, 0: 9, 1: 5, 2: 3, 3: 1.4, 4: 0.6, 5: 0.12 };
+const LEVEL_NAMES = ["Needs work", "Learning", "Getting there", "Good", "Strong", "Mastered"];
+
+const app = document.getElementById("app");
+const el = (tag, attrs = {}, ...kids) => {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === "class") n.className = v;
+    else if (k === "text") n.textContent = v;
+    else if (k.startsWith("on")) n.addEventListener(k.slice(2), v);
+    else if (v === true) n.setAttribute(k, "");
+    else if (v !== false && v != null) n.setAttribute(k, v);
+  }
+  for (const c of kids.flat()) if (c != null) n.append(c.nodeType ? c : document.createTextNode(String(c)));
+  return n;
+};
+const slug = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) || "player";
+const key = (a, b) => a + "x" + b;
+const fmtSec = (ms) => (ms / 1000).toFixed(1) + "s";
+const fmtDate = (t) => new Date(t).toLocaleDateString(undefined, { month: "short", day: "numeric" }) + " " + new Date(t).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+
+/* ---------- Storage: the Google Sheet (through Code.gs), with this device as a backup ---------- */
+/* ===== GROWN-UP SETUP: paste the Quest Board's Apps Script web app link (ends in /exec) between the quotes ===== */
+const API_URL = "PASTE_YOUR_WEB_APP_URL_HERE";
+/* ============================================================================================================ */
+const inGoogle = !!(window.google && google.script && google.script.run);
+const hasServer = inGoogle || /^https:\/\//.test(API_URL);
+// Outside Google, talk to the Apps Script with plain web requests that carry no Google sign-in.
+const callServer = (fn, ...args) => {
+  if (inGoogle) return new Promise((resolve, reject) => {
+    google.script.run.withSuccessHandler(resolve).withFailureHandler(reject)[fn](...args);
+  });
+  const opts = { credentials: "omit", redirect: "follow", cache: "no-store" };
+  const req = fn === "saveDoc"
+    ? fetch(API_URL, Object.assign({ method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify({ action: "saveDoc", path: args[0], json: args[1] }) }, opts))
+    : fetch(API_URL + "?" + new URLSearchParams({ action: fn, path: args[0], t: Date.now() }), opts);
+  return req.then((r) => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+    .then((j) => { if (j && j.error) throw new Error(j.error); return fn === "getDoc" ? j.json : j.ok; });
+};
+const store = {
+  mode: hasServer ? "db" : "local", chain: Promise.resolve(),
+  async init() { },
+  localGet(path) { try { const v = localStorage.getItem("ttt:" + path); return v ? JSON.parse(v) : null; } catch { return null; } },
+  localSet(path, data) { try { localStorage.setItem("ttt:" + path, JSON.stringify(data)); } catch { } },
+  async get(path) {
+    if (this.mode === "db") {
+      try {
+        const json = await Promise.race([callServer("getDoc", path), new Promise((_, j) => setTimeout(() => j(new Error("timeout")), 15000))]);
+        return json ? JSON.parse(json) : null;
+      } catch { this.mode = "local"; this.offline = true; }
+    }
+    return this.localGet(path);
+  },
+  set(path, data) {
+    const json = JSON.stringify(data);
+    this.localSet(path, JSON.parse(json));
+    if (this.mode !== "db") return Promise.resolve();
+    const send = () => callServer("saveDoc", path, json);
+    this.chain = this.chain.then(send).then(() => { this.saveError = false; }).catch(() =>
+      new Promise((r) => setTimeout(r, 1000 + Math.random() * 1000)).then(send).catch(() => { this.saveError = true; }));
+    return this.chain;
+  },
+};
+
+/* ---------- Data model ---------- */
+let players = [];          // [{id, name}]
+let kids = {};             // id -> kid doc
+const blankKid = (name) => ({ name, settings: structuredClone(DEFAULT_SETTINGS), facts: {}, sessions: [] });
+function pool(kid) {
+  const t = new Set(kid.settings.tables);
+  const out = [];
+  for (const a of NUMS) for (const b of NUMS) if (t.has(a) || t.has(b)) out.push([a, b]);
+  return out;
+}
+function summary(kid) {
+  const p = pool(kid);
+  const counts = [0, 0, 0, 0, 0, 0]; let unseen = 0;
+  for (const [a, b] of p) { const f = kid.facts[key(a, b)]; if (!f || !f.seen) unseen++; else counts[f.lv]++; }
+  return { total: p.length, counts, unseen, mastered: counts[5], trouble: counts[0] + counts[1] };
+}
+async function loadAll() {
+  const doc = await store.get("app/players");
+  players = (doc && Array.isArray(doc.list)) ? doc.list.filter((p) => p && p.id && p.name) : [];
+  for (const p of players) {
+    const k = await store.get("kids/" + p.id);
+    kids[p.id] = k ? normalize(k, p.name) : blankKid(p.name);
+  }
+}
+function normalize(k, name) {
+  k.name = k.name || name;
+  k.settings = Object.assign(structuredClone(DEFAULT_SETTINGS), k.settings || {});
+  if (!Array.isArray(k.settings.tables) || !k.settings.tables.length) k.settings.tables = NUMS.slice();
+  k.facts = k.facts || {}; k.sessions = Array.isArray(k.sessions) ? k.sessions : [];
+  return k;
+}
+const saveKid = (id) => store.set("kids/" + id, kids[id]);
+const savePlayers = () => store.set("app/players", { list: players });
+
+/* ---------- Screens ---------- */
+function shell(...content) {
+  app.replaceChildren(...[
+    el("div", { class: "top" },
+      el("div", { class: "brand" }, el("span", { class: "x", text: "×" }), "Times Table Trainer"),
+      el("div", { class: "row" },
+        el("a", { class: "btn link small", href: "./", style: "text-decoration:none" }, "← Quest Board"),
+        el("button", { class: "btn link small", onclick: () => renderHome() }, "Home"))),
+    store.mode === "local" ? el("div", { class: "banner", text: store.offline ? "Can't reach saved progress right now. Practice still works, and progress is kept on this device." : "Progress is saved on this device only." }) : null,
+    store.saveError ? el("div", { class: "banner", text: "The last save didn't go through. Progress is still kept on this device." }) : null,
+    ...content].filter((c) => c != null));
+  window.scrollTo(0, 0);
+}
+
+function renderHome() {
+  if (!players.length) return renderAddPlayer(true);
+  const cards = players.map((p) => {
+    const k = kids[p.id]; const s = summary(k);
+    const meter = el("div", { class: "meter", title: "Mastery across " + s.total + " facts" },
+      ...[5, 4, 3, 2, 1, 0].map((lv) => el("span", { class: "l" + lv, style: "width:" + (s.counts[lv] / s.total * 100) + "%" })));
+    const last = k.sessions[k.sessions.length - 1];
+    return el("div", { class: "player" },
+      el("div", { class: "row spread" }, el("div", { class: "name", text: k.name }),
+        el("span", { class: "note", text: last ? "Last played " + fmtDate(last.at) : "Not played yet" })),
+      meter,
+      el("div", { class: "stats" },
+        el("div", { class: "stat" }, el("b", { text: s.mastered }), el("small", { text: "mastered" })),
+        el("div", { class: "stat" }, el("b", { text: s.trouble }), el("small", { text: "to practice" })),
+        el("div", { class: "stat" }, el("b", { text: s.unseen }), el("small", { text: "not seen yet" }))),
+      el("div", { class: "row" },
+        el("button", { class: "btn primary", onclick: () => startSession(p.id) }, "Start " + k.settings.minutes + "-minute session"),
+        el("button", { class: "btn small", onclick: () => renderProgress(p.id) }, "Progress")));
+  });
+  shell(
+    el("h1", { text: "Who's practicing?" }),
+    el("div", { class: "players" }, cards),
+    el("div", { class: "panel" },
+      el("h3", { text: "How it works" }),
+      el("p", { class: "muted", text: "Each session runs on a timer. A fact answered wrong, or slower than the time goal, comes back more often, both later in the same session and in future sessions. A fact answered right and fast several times in a row, across more than one session, moves up toward Mastered and shows up rarely." }),
+      el("div", { class: "row" }, el("button", { class: "btn small", onclick: () => renderAddPlayer(false) }, "Add a player"))));
+}
+
+function renderAddPlayer(first) {
+  const input = el("input", { type: "text", id: "newName", maxlength: "24", placeholder: "Name", autocomplete: "off" });
+  const err = el("p", { class: "note" });
+  const submit = async (e) => {
+    e.preventDefault();
+    const name = input.value.trim();
+    if (!name) { err.textContent = "Type a name first."; return; }
+    let id = slug(name); let n = 2; while (players.some((p) => p.id === id)) id = slug(name) + "-" + n++;
+    players.push({ id, name }); kids[id] = blankKid(name);
+    await savePlayers(); await saveKid(id);
+    renderHome();
+  };
+  shell(
+    el("h1", { text: first ? "Add your first player" : "Add a player" }),
+    el("form", { class: "panel", onsubmit: submit },
+      el("div", { class: "field" }, el("label", { for: "newName", class: "label", text: "Player name" }), input),
+      err,
+      el("div", { class: "row" }, el("button", { class: "btn primary", type: "submit" }, "Add player"),
+        first ? null : el("button", { class: "btn", type: "button", onclick: renderHome }, "Cancel"))));
+  input.focus();
+}
+
+/* ---------- Session engine ---------- */
+let S = null; // active session
+function startSession(id) {
+  const kid = kids[id];
+  S = {
+    id, kid, startedAt: Date.now(), endsAt: Date.now() + kid.settings.minutes * 60000,
+    slowMs: kid.settings.slowSec * 1000, pool: pool(kid), recent: [], due: [],
+    log: [], gains: {}, card: null, attempts: 0, typed: "", timeUp: false, tick: null, paceRaf: null,
+  };
+  renderPlay();
+  nextCard();
+  S.tick = setInterval(updateClock, 250);
+}
+function pick() {
+  // A fact that was missed or slow earlier in this session comes back after a few cards.
+  for (const d of S.due) d.wait--;
+  const ready = S.due.findIndex((d) => d.wait <= 0 && !S.recent.includes(d.k));
+  if (ready >= 0) { const d = S.due.splice(ready, 1)[0]; return d.k.split("x").map(Number); }
+  const avoid = new Set(S.recent);
+  let total = 0; const opts = [];
+  for (const [a, b] of S.pool) {
+    const k = key(a, b); if (avoid.has(k) && S.pool.length > 6) continue;
+    const f = S.kid.facts[k];
+    const w = (!f || !f.seen) ? WEIGHT.u : WEIGHT[f.lv];
+    total += w; opts.push([a, b, total]);
+  }
+  const r = Math.random() * total;
+  return (opts.find((o) => o[2] >= r) || opts[opts.length - 1]).slice(0, 2);
+}
+function nextCard() {
+  if (S.timeUp) return finishSession();
+  const [a, b] = pick();
+  const k = key(a, b);
+  S.recent.push(k); if (S.recent.length > 4) S.recent.shift();
+  S.card = { a, b, k, ans: a * b, shownAt: performance.now() };
+  S.attempts = 0; S.typed = ""; S.locked = false;
+  paintCard();
+}
+function record(firstTryCorrect, ms) {
+  const f = S.kid.facts[S.card.k] || (S.kid.facts[S.card.k] = { lv: 0, seen: 0, right: 0, wrong: 0, slow: 0, ms: 0 });
+  f.seen++; f.last = Date.now();
+  const gain = S.gains[S.card.k] || 0;
+  let result;
+  if (!firstTryCorrect) {
+    f.wrong++; f.lv = 0; result = "wrong";
+    S.due.push({ k: S.card.k, wait: 3 });
+  } else {
+    f.right++;
+    f.ms = f.ms ? Math.round(f.ms * 0.6 + ms * 0.4) : Math.round(ms);
+    if (ms > S.slowMs) {
+      f.slow++; f.lv = Math.max(0, Math.min(f.lv, 4) - 1); result = "slow";
+      S.due.push({ k: S.card.k, wait: 5 });
+    } else {
+      result = "fast";
+      if (gain < MAX_GAIN_PER_SESSION && f.lv < MASTER) { f.lv++; S.gains[S.card.k] = gain + 1; }
+    }
+  }
+  S.log.push({ k: S.card.k, result, ms: Math.round(ms) });
+  if (S.log.length % 15 === 0) saveKid(S.id); // checkpoint mid-session
+  return result;
+}
+function submit() {
+  if (!S || S.locked || !S.typed) return;
+  const val = parseInt(S.typed, 10);
+  const ms = performance.now() - S.card.shownAt;
+  const card = document.getElementById("card"), fb = document.getElementById("feedback");
+  if (val === S.card.ans) {
+    if (S.attempts === 0) {
+      const res = record(true, ms);
+      fb.className = "feedback good";
+      fb.textContent = res === "slow" ? "Right! Let's work on getting that one faster." : ["Yes!", "Nice!", "Got it!", "Correct!", "Great!"][Math.floor(Math.random() * 5)];
+    } else {
+      fb.className = "feedback good"; fb.textContent = "That's it. You'll see this one again soon.";
+    }
+    card.className = "card good"; S.locked = true; stopPace();
+    setTimeout(nextCard, S.attempts === 0 ? 650 : 1100);
+  } else {
+    if (S.attempts === 0) record(false, ms);
+    S.attempts++;
+    card.className = "card bad"; stopPace();
+    fb.className = "feedback bad";
+    fb.textContent = S.card.a + " × " + S.card.b + " = " + S.card.ans + ". Type " + S.card.ans + " to keep going.";
+    S.typed = ""; showTyped();
+  }
+  updateScore();
+}
+function updateClock() {
+  if (!S) return;
+  const left = Math.max(0, S.endsAt - Date.now());
+  const c = document.getElementById("clock"), t = document.getElementById("timeTrack");
+  if (c) { const s = Math.ceil(left / 1000); c.textContent = Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); }
+  if (t) t.style.width = (left / (S.kid.settings.minutes * 60000) * 100) + "%";
+  if (left <= 0 && !S.timeUp) { S.timeUp = true; const n = document.getElementById("clockNote"); if (n) n.textContent = "Time's up! Finish this one."; }
+}
+function updateScore() {
+  const sc = document.getElementById("score"); if (!sc) return;
+  const right = S.log.filter((l) => l.result !== "wrong").length;
+  sc.textContent = right + " / " + S.log.length;
+}
+function startPace() {
+  stopPace();
+  const pace = document.getElementById("pace"), bar = document.getElementById("paceBar"), msg = document.getElementById("paceMsg");
+  const loop = () => {
+    if (!S || !S.card) return;
+    const el = performance.now() - S.card.shownAt;
+    const frac = Math.min(1, el / S.slowMs);
+    bar.style.width = ((1 - frac) * 100) + "%";
+    if (frac >= 1 && !pace.classList.contains("slow")) { pace.classList.add("slow"); msg.textContent = "Take your time. This one will come back for practice."; }
+    if (frac < 1) S.paceRaf = requestAnimationFrame(loop);
+  };
+  pace.classList.remove("slow"); msg.textContent = "Goal: " + S.kid.settings.slowSec + " seconds";
+  S.paceRaf = requestAnimationFrame(loop);
+}
+function stopPace() { if (S && S.paceRaf) cancelAnimationFrame(S.paceRaf); }
+function showTyped() { const i = document.getElementById("answer"); if (i) i.value = S.typed; }
+function press(d) {
+  if (!S || S.locked) return;
+  if (d === "del") S.typed = S.typed.slice(0, -1);
+  else if (S.typed.length < 3) S.typed += d;
+  showTyped();
+}
+function renderPlay() {
+  const input = el("input", { id: "answer", class: "answer", inputmode: "numeric", pattern: "[0-9]*", autocomplete: "off", "aria-label": "Your answer", maxlength: "3" });
+  input.addEventListener("input", () => { S.typed = input.value.replace(/\D/g, "").slice(0, 3); input.value = S.typed; });
+  input.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); submit(); } });
+  const keys = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "del", "0", "go"].map((k) =>
+    el("button", { type: "button", class: k === "go" ? "go" : "", "aria-label": k === "del" ? "Delete" : k === "go" ? "Check answer" : k,
+      onclick: () => { k === "go" ? submit() : press(k); if (!matchMedia("(hover: none)").matches) input.focus(); } },
+      k === "del" ? "⌫" : k === "go" ? "✓" : k));
+  shell(
+    el("div", { class: "playbar" },
+      el("span", { class: "clock", id: "clock", text: S.kid.settings.minutes + ":00" }),
+      el("div", { class: "track" }, el("span", { id: "timeTrack" })),
+      el("span", { class: "score", id: "score", text: "0 / 0" })),
+    el("div", { class: "card", id: "card" },
+      el("div", { class: "label", id: "clockNote", text: S.kid.name + "'s session" }),
+      el("div", { class: "fact", id: "fact" }),
+      input,
+      el("div", { class: "pace", id: "pace" }, el("div", { class: "track" }, el("span", { id: "paceBar" })), el("small", { id: "paceMsg" })),
+      el("div", { class: "feedback", id: "feedback", "aria-live": "polite" }),
+      el("div", { class: "keypad optional" }, keys)),
+    el("div", { class: "row spread" },
+      el("span", { class: "note", text: "Type the answer and press Enter." }),
+      el("button", { class: "btn small", onclick: () => finishSession() }, "End session")));
+}
+function paintCard() {
+  const card = document.getElementById("card"); if (!card) return;
+  card.className = "card"; void card.offsetWidth; card.className = "card enter";
+  document.getElementById("fact").replaceChildren(el("span", { text: S.card.a }), el("span", { class: "op", text: "×" }), el("span", { text: S.card.b }));
+  const fb = document.getElementById("feedback"); fb.className = "feedback"; fb.textContent = "";
+  showTyped();
+  const i = document.getElementById("answer"); if (i && !matchMedia("(hover: none)").matches) i.focus(); else if (i) i.focus({ preventScroll: true });
+  startPace();
+}
+async function finishSession() {
+  if (!S) return;
+  clearInterval(S.tick); stopPace();
+  const s = S; S = null;
+  const answered = s.log.length;
+  const wrong = s.log.filter((l) => l.result === "wrong"), slow = s.log.filter((l) => l.result === "slow");
+  const rightLogs = s.log.filter((l) => l.result !== "wrong");
+  const avg = rightLogs.length ? rightLogs.reduce((t, l) => t + l.ms, 0) / rightLogs.length : 0;
+  const mastered = Object.keys(s.gains).filter((k) => s.kid.facts[k].lv === MASTER);
+  if (answered) {
+    s.kid.sessions.push({ at: s.startedAt, mins: Math.round((Date.now() - s.startedAt) / 6000) / 10, answered, right: rightLogs.length, wrong: wrong.length, slow: slow.length, avgMs: Math.round(avg) });
+    if (s.kid.sessions.length > 200) s.kid.sessions = s.kid.sessions.slice(-200);
+    saveKid(s.id);
+  }
+  const uniq = (arr) => [...new Set(arr.map((l) => l.k))];
+  const chipList = (keys, cls) => keys.length ? el("div", { class: "chips" }, keys.map((k) => el("span", { class: "chip " + cls, text: k.replace("x", " × ") + " = " + k.split("x").reduce((a, b) => a * b) }))) : el("p", { class: "muted", text: "None this time." });
+  const wrongKeys = uniq(wrong), slowKeys = uniq(slow).filter((k) => !wrongKeys.includes(k));
+  shell(
+    el("h1", { text: answered ? "Nice work, " + s.kid.name + "!" : "Session ended" }),
+    answered ? el("div", { class: "bigstats" },
+      el("div", {}, el("b", { text: answered }), el("small", { text: "facts answered" })),
+      el("div", {}, el("b", { text: Math.round(rightLogs.length / answered * 100) + "%" }), el("small", { text: "right on first try" })),
+      el("div", {}, el("b", { text: avg ? fmtSec(avg) : "–" }), el("small", { text: "average time" })),
+      el("div", {}, el("b", { text: Object.values(s.gains).reduce((a, b) => a + b, 0) }), el("small", { text: "level-ups" }))) : el("p", { class: "muted", text: "No answers were recorded." }),
+    answered ? el("div", { class: "panel" },
+      el("h3", { text: "Missed (coming back more often)" }), chipList(wrongKeys, "bad"),
+      el("h3", { text: "Slower than " + s.kid.settings.slowSec + " seconds" }), chipList(slowKeys, "warn"),
+      mastered.length ? el("h3", { text: "Newly mastered" }) : null, mastered.length ? chipList(mastered, "good") : null) : null,
+    el("div", { class: "row" },
+      el("button", { class: "btn primary", onclick: () => startSession(s.id) }, "Play again"),
+      el("button", { class: "btn", onclick: () => renderProgress(s.id) }, "See progress"),
+      el("button", { class: "btn", onclick: renderHome }, "Switch player")));
+}
+
+/* ---------- Progress & settings ---------- */
+function renderProgress(id) {
+  const k = kids[id]; const s = summary(k);
+  const inPool = new Set(pool(k).map(([a, b]) => key(a, b)));
+  const head = el("tr", {}, el("th", { class: "corner", text: "×" }), NUMS.map((n) => el("th", { scope: "col", text: n })));
+  const rows = NUMS.map((a) => el("tr", {}, el("th", { scope: "row", text: a }), NUMS.map((b) => {
+    const f = k.facts[key(a, b)];
+    const cls = !f || !f.seen ? "lu" : "l" + f.lv;
+    const tip = a + " × " + b + " = " + a * b + (f && f.seen ? " · " + LEVEL_NAMES[f.lv] + " · " + f.right + " right, " + f.wrong + " wrong, " + f.slow + " slow" + (f.ms ? " · avg " + fmtSec(f.ms) : "") : " · not seen yet");
+    return el("td", { class: cls, title: tip, style: inPool.has(key(a, b)) ? "" : "opacity:.35", text: a * b });
+  })));
+  const trouble = Object.entries(k.facts).filter(([kk, f]) => f.seen && f.lv <= 1 && inPool.has(kk))
+    .sort((x, y) => (y[1].wrong + y[1].slow) - (x[1].wrong + x[1].slow)).slice(0, 16);
+  const hist = k.sessions.slice(-10).reverse();
+  shell(
+    el("div", { class: "row spread" }, el("h1", { text: k.name + "'s progress" }),
+      el("button", { class: "btn primary", onclick: () => startSession(id) }, "Start session")),
+    el("div", { class: "bigstats" },
+      el("div", {}, el("b", { text: s.mastered }), el("small", { text: "of " + s.total + " mastered" })),
+      el("div", {}, el("b", { text: s.counts[3] + s.counts[4] }), el("small", { text: "good or strong" })),
+      el("div", {}, el("b", { text: s.trouble }), el("small", { text: "to practice" })),
+      el("div", {}, el("b", { text: k.sessions.length }), el("small", { text: "sessions" }))),
+    el("div", { class: "panel" },
+      el("h3", { text: "Times table" }),
+      el("div", { class: "gridwrap" }, el("table", { class: "tt" }, el("thead", {}, head), el("tbody", {}, rows))),
+      el("div", { class: "legend" }, el("span", {}, el("i", { class: "lu" }), "Not seen"),
+        ...LEVEL_NAMES.map((n, i) => el("span", {}, el("i", { class: "l" + i }), n)))),
+    el("div", { class: "panel" },
+      el("h3", { text: "Focus facts" }),
+      trouble.length ? el("div", { class: "chips" }, trouble.map(([kk, f]) => el("span", { class: "chip " + (f.wrong >= f.slow ? "bad" : "warn"), title: f.wrong + " wrong, " + f.slow + " slow", text: kk.replace("x", " × ") })))
+        : el("p", { class: "muted", text: "No problem facts right now. Facts land here when they're missed or slow." })),
+    el("div", { class: "panel" },
+      el("h3", { text: "Recent sessions" }),
+      hist.length ? el("div", { class: "gridwrap" }, el("table", { class: "hist" },
+        el("thead", {}, el("tr", {}, ["When", "Answered", "Right", "Missed", "Slow", "Avg time"].map((h) => el("th", { text: h })))),
+        el("tbody", {}, hist.map((h) => el("tr", {}, el("td", { text: fmtDate(h.at) }), el("td", { text: h.answered }), el("td", { text: Math.round(h.right / h.answered * 100) + "%" }), el("td", { text: h.wrong }), el("td", { text: h.slow }), el("td", { text: h.avgMs ? fmtSec(h.avgMs) : "–" }))))))
+        : el("p", { class: "muted", text: "No sessions yet." })),
+    renderSettings(id));
+}
+function renderSettings(id) {
+  const k = kids[id];
+  const mins = el("select", { id: "set-mins-" + id }, [3, 5, 8, 10, 15].map((m) => el("option", { value: m, selected: k.settings.minutes === m, text: m + " minutes" })));
+  const slow = el("select", { id: "set-slow-" + id }, [3, 4, 5, 6, 8, 10].map((m) => el("option", { value: m, selected: k.settings.slowSec === m, text: m + " seconds" })));
+  const boxes = NUMS.map((n) => el("label", {}, el("input", { type: "checkbox", id: "tbl-" + id + "-" + n, value: n, checked: k.settings.tables.includes(n) }), el("span", { text: "×" + n })));
+  const status = el("p", { class: "note", "aria-live": "polite" });
+  const confirmBox = el("div", { class: "confirm", hidden: true },
+    el("p", { text: "Erase all of " + k.name + "'s progress and session history? This can't be undone." }),
+    el("div", { class: "row" },
+      el("button", { class: "btn danger small", type: "button", onclick: async () => { kids[id] = blankKid(k.name); kids[id].settings = k.settings; await saveKid(id); renderProgress(id); } }, "Erase progress"),
+      el("button", { class: "btn small", type: "button", onclick: () => { confirmBox.hidden = true; } }, "Keep it")));
+  return el("form", { class: "panel", onsubmit: async (e) => {
+      e.preventDefault();
+      const tables = boxes.map((b) => b.querySelector("input")).filter((i) => i.checked).map((i) => +i.value);
+      if (!tables.length) { status.textContent = "Pick at least one table."; return; }
+      k.settings = { minutes: +mins.value, slowSec: +slow.value, tables };
+      await saveKid(id); status.textContent = "Saved.";
+    } },
+    el("h3", { text: "Settings for " + k.name }),
+    el("div", { class: "row" },
+      el("div", { class: "field" }, el("label", { class: "label", for: "set-mins-" + id, text: "Session length" }), mins),
+      el("div", { class: "field" }, el("label", { class: "label", for: "set-slow-" + id, text: "Time goal per fact" }), slow)),
+    el("div", { class: "field" }, el("span", { class: "label", text: "Tables to practice" }), el("div", { class: "tables" }, boxes),
+      el("p", { class: "note", text: "Includes both orders, so ×7 covers 7 × 4 and 4 × 7." })),
+    el("div", { class: "row" }, el("button", { class: "btn primary small", type: "submit" }, "Save settings"), status),
+    el("div", { class: "row" }, el("button", { class: "btn link small", type: "button", onclick: () => { confirmBox.hidden = false; } }, "Reset progress…")),
+    confirmBox);
+}
+
+/* Physical keyboard works anywhere on the play screen */
+document.addEventListener("keydown", (e) => {
+  if (!S || e.target.id === "answer" || e.metaKey || e.ctrlKey) return;
+  if (/^[0-9]$/.test(e.key)) { press(e.key); e.preventDefault(); }
+  else if (e.key === "Backspace") { press("del"); e.preventDefault(); }
+  else if (e.key === "Enter") { submit(); e.preventDefault(); }
+});
+document.addEventListener("visibilitychange", () => { if (document.hidden && S && S.log.length) saveKid(S.id); });
+
+(async () => { await store.init(); await loadAll(); renderHome(); })();
+})();
+</script>
+</body>
+</html>
